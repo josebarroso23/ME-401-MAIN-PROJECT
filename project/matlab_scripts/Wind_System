@@ -1,0 +1,127 @@
+%% Wind Power Analysis: Swept Wind Speed & Boise Monthly Average (2026)
+% Evaluates P = 0.5 * rho * A * Cp * V^3 * n_turb across:
+%   Part 1: A theoretical sweep of wind speeds (power curve)
+%   Part 2: Boise's 2026 monthly average wind speeds (Dec estimated)
+%
+% Place this script in the same folder as 'CSV Datasets/' (or update path).
+
+clear; clc; close all;
+
+%% ===================== 1. Parameters & Constants =====================
+% Site & Turbine Specifications
+rho         = 1.1;              % Air density, kg/m^3 (~2,700 ft elevation)
+D           = 120;              % Rotor diameter, m (utility-scale turbine)
+A           = pi * (D/2)^2;     % Rotor swept area, m^2
+Cp          = 0.40;             % Power coefficient (Betz limit = 16/27 ≈ 0.593)
+n_turb      = 50;               % Number of turbines (assumes zero wake loss)
+
+% Wind Shear Adjustment (Ground Anemometer -> Hub Height)
+apply_shear = false;            % Set true to scale speeds via power law
+h_ref       = 10;               % Reference anemometer height, m
+h_hub       = 90;               % Turbine hub height, m
+alpha       = 1/7;              % Wind shear exponent (open terrain)
+
+% Unit Conversions & File Paths
+MPH_TO_MS   = 0.44704;          % Conversion factor: mph -> m/s
+csv_path    = 'CSV Datasets/BoiseWindSpeed.csv';
+
+% Validate physical constraint against Betz limit
+if Cp > 16/27
+    error('Cp (%.3f) cannot exceed the Betz limit of 0.593.', Cp);
+end
+
+%% ===================== 2. Part 1: Wind Speed Sweep =====================
+V_sweep    = 0:0.1:6;                                     % Wind speed range, m/s
+P_sweep_W  = 0.5 * rho * A * Cp .* (V_sweep.^3) * n_turb; % Total power, W
+P_sweep_MW = P_sweep_W / 1e6;                             % Convert W -> MW
+
+%% ===================== 3. Part 2: Boise Monthly Data =====================
+raw_table  = readtable(csv_path, 'NumHeaderLines', 1, 'VariableNamingRule', 'preserve');
+months     = {'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'};
+
+wind_mph   = str2double(string(raw_table{1:12, 2}))';     % Row vector of monthly mph
+
+% Estimate December (unreported) as the mean of November and January
+if isnan(wind_mph(12))
+    wind_mph(12) = mean([wind_mph(11), wind_mph(1)]);
+end
+
+% Convert to m/s and optionally apply vertical wind shear
+V_month = wind_mph * MPH_TO_MS;
+if apply_shear
+    V_month = V_month * (h_hub / h_ref)^alpha;
+end
+
+% Compute monthly power & total energy output
+P_month_W   = 0.5 * rho * A * Cp .* (V_month.^3) * n_turb; % Total power, W
+P_month_kW  = P_month_W / 1e3;                            % Convert W -> kW
+P_month_MW  = P_month_W / 1e6;                            % Convert W -> MW
+
+days_in_mo  = eomday(2026, 1:12);
+E_month_MWh = P_month_MW .* 24 .* days_in_mo;             % Monthly energy, MWh
+E_year_MWh  = sum(E_month_MWh);                           % Annual total, MWh
+
+%% ===================== 4. Visualization =====================
+% Color palette definitions
+navy    = [0.05, 0.15, 0.55];
+crimson = [0.85, 0.10, 0.15];
+
+fig = figure('Color', 'w', 'Position', [100, 100, 950, 780]);
+tl  = tiledlayout(2, 1, 'TileSpacing', 'loose', 'Padding', 'compact');
+sgtitle(sprintf('Boise Wind Farm Performance (%d Turbines, D = %d m, C_p = %.2f)', ...
+        n_turb, D, Cp), 'FontSize', 13, 'FontWeight', 'bold');
+
+% --- Top Tile: Theoretical Power Curve vs. Boise Operating Points ---
+ax1 = nexttile; hold(ax1, 'on');
+plot(ax1, V_sweep, P_sweep_MW, '-', 'Color', navy, 'LineWidth', 2.2);
+plot(ax1, V_month, P_month_MW, 'o', 'MarkerFaceColor', crimson, ...
+     'MarkerEdgeColor', 'w', 'MarkerSize', 7, 'LineWidth', 1);
+
+title(ax1, 'Power Curve & Monthly Operating Points', 'FontSize', 11);
+xlabel(ax1, 'Wind Speed (m/s)', 'FontSize', 10);
+ylabel(ax1, 'Power Output (MW)', 'FontSize', 10);
+legend(ax1, {'Swept Wind Speed Curve', 'Boise Monthly Averages'}, ...
+       'Location', 'northwest', 'Box', 'off', 'FontSize', 9.5);
+   
+grid(ax1, 'on');
+ax1.GridAlpha     = 0.25;
+ax1.GridLineStyle = '--';
+ax1.Box           = 'off';
+ax1.FontSize      = 9.5;
+ax1.LineWidth     = 0.8;
+
+% --- Bottom Tile: Seasonal Power Availability ---
+ax2 = nexttile;
+plot(ax2, 1:12, P_month_kW, '-o', 'Color', crimson, 'LineWidth', 2, ...
+    'MarkerFaceColor', crimson, 'MarkerEdgeColor', 'w', 'MarkerSize', 7);
+
+title(ax2, '2026 Monthly Average Power Available in Boise', 'FontSize', 11);
+xlabel(ax2, 'Month', 'FontSize', 10);
+ylabel(ax2, 'Average Power (kW)', 'FontSize', 10);
+set(ax2, 'XTick', 1:12, 'XTickLabel', months);
+xlim(ax2, [0.5, 12.5]);                                   % Padding prevents edge clipping
+ylim(ax2, [0, max(P_month_kW) * 1.18]);                   % Headroom above peak
+
+grid(ax2, 'on');
+ax2.GridAlpha     = 0.25;
+ax2.GridLineStyle = '--';
+ax2.Box           = 'off';
+ax2.FontSize      = 9.5;
+ax2.LineWidth     = 0.8;
+
+% Optional export for reports:
+% exportgraphics(fig, 'boise_wind_power.png', 'Resolution', 300);
+
+%% ===================== 5. Console Summary =====================
+[P_max, idx_max] = max(P_month_kW);
+[P_min, idx_min] = min(P_month_kW);
+
+fprintf('\n--- Boise Wind Farm Summary (2026) ---\n');
+fprintf('Turbine Specs : %d turbines | D = %d m (Swept Area = %.0f m^2)\n', n_turb, D, A);
+fprintf('Assumptions   : rho = %.2f kg/m^3 | Cp = %.2f | Wind Shear = %s\n', ...
+        rho, Cp, string(apply_shear));
+fprintf('Wind Speed    : %.2f m/s (min) to %.2f m/s (max)\n', min(V_month), max(V_month));
+fprintf('Peak Power    : %.1f kW (%s)\n', P_max, months{idx_max});
+fprintf('Lowest Power  : %.1f kW (%s)\n', P_min, months{idx_min});
+fprintf('Mean Power    : %.1f kW\n', mean(P_month_kW));
+fprintf('Annual Energy : %.0f MWh/year\n\n', E_year_MWh);
