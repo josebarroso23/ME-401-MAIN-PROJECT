@@ -1,0 +1,107 @@
+%% Geothermal electric power: gross vs. net, mixed-rate well field
+% 160 F production, reinjection follows ambient temperature
+clear; clc; close all;
+
+%% Well field definition  (EDIT counts here: they currently sum to 12)
+well_gpm   = [800 700 900];              % flow rate of each well group [gpm]
+well_count = [5   5   2];                % number of wells in each group
+n_wells    = sum(well_count);
+if n_wells ~= 11
+    warning('Well counts sum to %d, not 11. Edit well_count if 11 was intended.', n_wells);
+end
+
+%% Inputs
+T_prod_F    = 160;                       % production temperature [F]
+approach_F  = 50;                        % reinjection = ambient + approach [F], assumption
+eta_II      = 0.45;                      % ORC second-law efficiency, assumption
+
+% Pumping assumptions (adjust to your site/design)
+g           = 9.81;
+H_static    = 60;                        % production well static lift + drawdown [m]
+H_fric      = 60;                        % extra friction/drawdown head at 1200 gpm [m]
+H_inj       = 30;                        % injection head [m]
+eta_pump    = 0.65;
+eta_motor   = 0.90;
+f_parasitic = 0.10;                      % ORC plant parasitics as fraction of gross
+
+%% Annual ambient temperature (Boise, approx. monthly mean normals, F)
+T_month_F = [30 35.5 42.5 48.5 56.5 64.5 74 72.5 62 50 38 30];
+days_mid  = [15 46 74 105 135 166 196 227 258 288 319 349];
+day = 1:365;
+T_amb_F = interp1([days_mid-365, days_mid, days_mid+365], ...
+                  [T_month_F, T_month_F, T_month_F], day, 'pchip');
+
+%% Conversions and fluid properties
+gpm2m3s = 6.30902e-5;
+F2C = @(F) (F - 32) * 5/9;
+C2K = @(C) C + 273.15;
+rho = 977.5;                             % kg/m^3 at ~71 C
+cp  = 4190;                              % J/(kg K)
+
+T_prod  = F2C(T_prod_F);
+T_amb   = F2C(T_amb_F);
+T_reinj = T_amb + approach_F*5/9;
+eta_orc = eta_II * (1 - C2K(T_amb) ./ C2K(T_prod));
+
+%% Power per well in each group [kW]
+nG = numel(well_gpm);
+P_gross = zeros(nG, numel(day));
+P_net   = zeros(nG, numel(day));
+P_pump  = zeros(nG, 1);
+
+for k = 1:nG
+    Q    = well_gpm(k) * gpm2m3s;
+    mdot = rho * Q;
+    Qdot = mdot * cp .* (T_prod - T_reinj);
+
+    P_gross(k,:) = eta_orc .* Qdot / 1e3;
+    H_prod = H_static + H_fric * (well_gpm(k)/1200)^2;
+    P_pump(k) = rho * g * (H_prod + H_inj) * Q / (eta_pump*eta_motor) / 1e3;
+    P_net(k,:) = P_gross(k,:) * (1 - f_parasitic) - P_pump(k);
+end
+
+%% Field totals [MW]
+P_gross_field = (well_count * P_gross) / 1e3;
+P_net_field   = (well_count * P_net)   / 1e3;
+
+%% Annual energy [GWh/yr]
+E_gross_field = sum(P_gross_field) * 24 / 1e3;
+E_net_field   = sum(P_net_field)   * 24 / 1e3;
+
+%% Plots
+mstart = [1 32 60 91 121 152 182 213 244 274 305 335];
+mnames = {'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'};
+colors = lines(nG);
+glabels = arrayfun(@(q,n) sprintf('%d gpm (x%d)', q, n), well_gpm, well_count, ...
+                   'UniformOutput', false);
+
+figure('Color','w','Position',[100 100 1000 700]);
+
+% Single well, each flow rate
+subplot(2,1,1); hold on;
+for k = 1:nG
+    plot(day, P_gross(k,:), '--', 'Color', colors(k,:), 'LineWidth', 1.5);
+    plot(day, P_net(k,:),   '-',  'Color', colors(k,:), 'LineWidth', 2.5);
+end
+grid on; ylabel('Electric power (kW_e)');
+title('Single well (dashed = gross, solid = net)');
+legend(reshape([strcat(strtok(glabels,' '),' gpm gross'); ...
+                strcat(strtok(glabels,' '),' gpm net')], 1, []), 'Location','eastoutside');
+set(gca,'XTick',mstart,'XTickLabel',mnames,'XLim',[1 365]);
+
+% Whole field
+subplot(2,1,2); hold on;
+plot(day, P_gross_field, '--', 'Color',[0.8 0.2 0.1], 'LineWidth', 2);
+plot(day, P_net_field,   '-',  'Color',[0 0 0.55],    'LineWidth', 2.5);
+grid on; ylabel('Electric power (MW_e)'); xlabel('Month');
+title(sprintf('Combined field: %d wells (dashed = gross, solid = net)', n_wells));
+legend('Gross','Net','Location','eastoutside');
+set(gca,'XTick',mstart,'XTickLabel',mnames,'XLim',[1 365]);
+
+%% Summary
+fprintf('Field: %d wells, total flow %d gpm\n', n_wells, sum(well_gpm.*well_count));
+for k = 1:nG
+    fprintf('  %d wells @ %d gpm: pump %.0f kW each\n', well_count(k), well_gpm(k), P_pump(k));
+end
+fprintf('Annual energy: gross %.1f GWh/yr, net %.1f GWh/yr\n', E_gross_field, E_net_field);
+fprintf('Net power range: %.2f to %.2f MW\n', min(P_net_field), max(P_net_field));
