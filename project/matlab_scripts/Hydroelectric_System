@@ -1,0 +1,291 @@
+Boise River Daily Flow Rate Figure
+% plot_boise_river_flow.m
+% Plots daily Boise River flow rate over one year from BoiseRiverDailyFlow.csv
+% Place this script in the same folder as the CSV (or edit the path below).
+
+clear; clc; close all;
+
+%% Load data
+filename = 'CSV Datasets/BoiseRiverDailyFlow.csv';
+T = readtable(filename);
+
+% Convert the time column to datetime (dates are M/D/YYYY)
+if iscell(T.time) || isstring(T.time)
+    t = datetime(T.time, 'InputFormat', 'M/d/yyyy');
+else
+    t = T.time;   % readtable already parsed it as datetime
+end
+flow = T.value;
+
+% The file is listed newest-first, so sort into chronological order
+[t, idx] = sort(t);
+flow = flow(idx);
+
+%% Plot
+figure('Color', 'w');
+plot(t, flow, '-', 'Color', [0 0 0.55], 'LineWidth', 1.5);
+grid on;
+
+% Monthly tick markers on the x-axis
+firstTick = dateshift(t(1), 'start', 'month');
+if firstTick < t(1)
+    firstTick = dateshift(t(1), 'start', 'month', 'next');
+end
+monthTicks = firstTick:calmonths(1):t(end);
+xticks(monthTicks);
+xtickformat('MMM yyyy');
+xtickangle(45);
+xlim([t(1) t(end)]);
+
+% Labels and title
+xlabel('Time');
+ylabel('Flow Rate (ft^3/s)');
+title('Boise River Daily Flow Rate over a Year');
+
+Boise River Daily Power Figure
+% plot_boise_river_power_unlined_canal.m
+% Calculates and plots the daily hydropower available from the Boise River
+% flow measured at USGS 13206000 (Boise River at Glenwood Bridge near Boise, ID).
+% Note: Glenwood Bridge is downstream of Lucky Peak Dam and of the irrigation
+% diversions, so this is the power that flow could produce across the assumed
+% head (dam at 3,054 ft to a station at 2,614 ft), not actual plant output.
+% UNLINED-CANAL version: water travels 85,149 ft in an unlined (earthen) trapezoidal
+% canal (Manning's equation), then drops to the station through a short penstock.
+% Place this script in the same folder as BoiseRiverDailyFlow.csv.
+
+clear; clc; close all;
+
+%% Load data
+filename = 'CSV Datasets/BoiseRiverDailyFlow.csv';
+T = readtable(filename);
+
+if iscell(T.time) || isstring(T.time)
+    t = datetime(T.time, 'InputFormat', 'M/d/yyyy');
+else
+    t = T.time;
+end
+flow = T.value;
+
+% File is listed newest-first, so sort chronologically
+[t, idx] = sort(t);
+flow = flow(idx);
+
+% Monthly tick markers for time-axis plots
+firstTick = dateshift(t(1), 'start', 'month');
+if firstTick < t(1)
+    firstTick = dateshift(t(1), 'start', 'month', 'next');
+end
+monthTicks = firstTick:calmonths(1):t(end);
+
+%% ===================== Daily hydropower calculation =====================
+% Power = eta * rho * Q * g * h_net      (W, with SI units)
+
+% ---- Constants ----
+eta = 0.9;                 % overall turbine-generator efficiency (assumed)
+rho = 1000;                 % density of water, kg/m^3
+g   = 9.81;                 % gravitational acceleration, m/s^2
+cfs2cms = 0.3048^3;         % ft^3/s -> m^3/s
+
+% Gross head = reservoir surface elevation minus the station elevation
+dam_ft     = 3054;          % Lucky Peak Dam / reservoir elevation, ft MSL (given)
+station_ft = 2614;          % proposed hydrostation elevation, ft MSL (given)
+Hg = (dam_ft - station_ft) * 0.3048;                 % gross head = 440 ft = 134.1 m
+
+% ---- Canal assumptions ----
+L_ft = 85149;               % canal length, ft (given)
+L    = L_ft * 0.3048;       % m
+n    = 0.035;               % Manning roughness, unlined earthen canal (typical 0.020-0.030)
+z    = 2.0;                 % side slope, flatter for earthen banks (z horizontal : 1 vertical)
+V_d  = 1.0;                 % design velocity at peak flow, m/s, kept low to avoid erosion (assumed)
+
+% ---- Flow array ----
+Q_cfs = flow;               % daily flow, ft^3/s
+Q     = Q_cfs * cfs2cms;    % daily flow, m^3/s
+n_days = length(Q);
+
+% ---- Size the canal for peak flow (best hydraulic trapezoidal section) ----
+Q_design = max(Q);
+k   = sqrt(1 + z^2) - z;
+y_d = sqrt((Q_design / V_d) / (2*k + z));   % design depth, m
+b   = 2 * k * y_d;                          % bottom width, m
+R_d = y_d / 2;                              % hydraulic radius at design flow
+S   = (V_d * n / R_d^(2/3))^2;              % canal bed slope from Manning
+
+% Flow capacity of the canal at depth y (Manning)
+A_of = @(y) (b + z*y) .* y;
+P_of = @(y) b + 2*y*sqrt(1 + z^2);
+Q_of = @(y) (1/n) * A_of(y) .* (A_of(y) ./ P_of(y)).^(2/3) * sqrt(S);
+
+% ---- For each day: normal depth, head lost, net head, power ----
+y_n    = zeros(n_days,1);   % normal depth in the canal (m)
+h_loss = zeros(n_days,1);   % total head lost between reservoir and station intake (m)
+h_net  = zeros(n_days,1);   % net head at the turbine (m)
+Power  = zeros(n_days,1);   % power (W)
+for i = 1:n_days
+    y_n(i)    = fzero(@(y) Q_of(y) - Q(i), [1e-3, 3*y_d]);
+    h_loss(i) = S*L + (y_d - y_n(i));   % slope drop + shallower water at low flow
+    h_net(i)  = Hg - h_loss(i);
+    Power(i)  = eta * rho * Q(i) * g * h_net(i);
+end
+Power_MW   = Power / 1e6;           % MW
+Energy_MWh = Power_MW * 24;         % MWh generated each day
+
+fprintf('Gross head: %.0f ft (%.1f m)\n', Hg/0.3048, Hg);
+fprintf('Head lost: min %.1f ft, mean %.1f ft, max %.1f ft\n', min(h_loss)/0.3048, mean(h_loss)/0.3048, max(h_loss)/0.3048);
+fprintf('Peak daily power:  %.2f MW\n', max(Power_MW));
+fprintf('Mean daily power:  %.2f MW\n', mean(Power_MW));
+fprintf('Total energy:      %.0f MWh over the year\n', sum(Energy_MWh));
+
+%% Plot: daily power over the year
+figure('Color', 'w');
+plot(t, Power_MW, '-', 'Color', [0.85 0 0], 'LineWidth', 1.5);
+grid on;
+xticks(monthTicks);
+xtickformat('MMM yyyy');
+xtickangle(45);
+xlim([t(1) t(end)]);
+xlabel('Time');
+ylabel('Power (MW)');
+title({'Boise River Daily Power Available over a Year', '(Unlined open-channel canal, \eta = 0.90)'});
+
+Snake River Daily Flow Rate Figure
+%% Snake River Daily Flow Rate over a Year
+% Reads the daily-average flow data and plots it.
+
+clear; clc; close all;
+
+%% Load data (columns: Date, FlowRate_cfs)
+T = readtable('CSV Datasets/SnakeRiverDailyFlow.csv');
+t    = T{:, 1};                        % datetime (parsed automatically)
+flow = T{:, 2};                        % ft^3/s
+if ~isdatetime(t)
+    t = datetime(string(t), 'InputFormat', 'yyyy-MM-dd');
+end
+
+%% Plot
+figure('Color', 'w');
+plot(t, flow, 'b-', 'LineWidth', 1.5);
+grid on;
+
+% Monthly tick marks on the x-axis
+ax = gca;
+xlim([t(1), t(end)]);
+ax.XTick = dateshift(t(1), 'start', 'month', 'next') : calmonths(1) : t(end);
+xtickformat('MMM yyyy');         % labels like "Dec 2025"
+xtickangle(45);                  % rotate labels 45 degrees
+
+% Show full numbers on the y-axis (no scientific notation / x10^4 multiplier)
+ax.YAxis.Exponent = 0;
+try
+    ytickformat('%,.0f');          % thousands separators (newer MATLAB versions)
+catch
+end
+
+xlabel('Time');
+ylabel('Flow Rate (ft^3/s)');
+title('Snake River Daily Flow Rate over a Year');
+
+Snake River Daily Power Figure
+% plot_snake_river_power_unlined_canal.m
+% Calculates and plots the daily hydropower available from the Snake River
+% daily flow data, using the same open-channel method as the Boise River script.
+% UNLINED-CANAL version: water travels 85,149 ft in an unlined (earthen) trapezoidal
+% canal (Manning's equation), then drops to the station through a short penstock.
+% Gross head is 169 ft. This is the power the flow could produce across that
+% head, not actual plant output.
+% Place this script in the same folder as SnakeRiverDailyFlow.csv.
+
+clear; clc; close all;
+
+%% Load data (columns: Date, FlowRate_cfs)
+filename = 'CSV Datasets/SnakeRiverDailyFlow.csv';
+T = readtable(filename);
+
+t    = T{:, 1};
+flow = T{:, 2};
+if ~isdatetime(t)
+    t = datetime(string(t), 'InputFormat', 'yyyy-MM-dd');
+end
+
+% Sort chronologically
+[t, idx] = sort(t);
+flow = flow(idx);
+
+% Monthly tick markers for time-axis plots
+firstTick = dateshift(t(1), 'start', 'month');
+if firstTick < t(1)
+    firstTick = dateshift(t(1), 'start', 'month', 'next');
+end
+monthTicks = firstTick:calmonths(1):t(end);
+
+%% ===================== Daily hydropower calculation =====================
+% Power = eta * rho * Q * g * h_net      (W, with SI units)
+
+% ---- Constants ----
+eta = 0.9;                 % overall turbine-generator efficiency (assumed)
+rho = 1000;                 % density of water, kg/m^3
+g   = 9.81;                 % gravitational acceleration, m/s^2
+cfs2cms = 0.3048^3;         % ft^3/s -> m^3/s
+
+% Gross head
+Hg_ft = 169;                % gross head, ft (given)
+Hg    = Hg_ft * 0.3048;     % gross head = 169 ft = 51.5 m
+
+% ---- Canal assumptions ----
+L_ft = 397223;               % canal length, ft (given)
+L    = L_ft * 0.3048;       % m
+n    = 0.035;               % Manning roughness, unlined earthen canal (typical 0.020-0.030)
+z    = 2.0;                 % side slope, flatter for earthen banks (z horizontal : 1 vertical)
+V_d  = 1.0;                 % design velocity at peak flow, m/s, kept low to avoid erosion (assumed)
+
+% ---- Flow array ----
+Q_cfs = flow;               % daily flow, ft^3/s
+Q     = Q_cfs * cfs2cms;    % daily flow, m^3/s
+n_days = length(Q);
+
+% ---- Size the canal for peak flow (best hydraulic trapezoidal section) ----
+Q_design = max(Q);
+k   = sqrt(1 + z^2) - z;
+y_d = sqrt((Q_design / V_d) / (2*k + z));   % design depth, m
+b   = 2 * k * y_d;                          % bottom width, m
+R_d = y_d / 2;                              % hydraulic radius at design flow
+S   = (V_d * n / R_d^(2/3))^2;              % canal bed slope from Manning
+
+% Flow capacity of the canal at depth y (Manning)
+A_of = @(y) (b + z*y) .* y;
+P_of = @(y) b + 2*y*sqrt(1 + z^2);
+Q_of = @(y) (1/n) * A_of(y) .* (A_of(y) ./ P_of(y)).^(2/3) * sqrt(S);
+
+% ---- For each day: normal depth, head lost, net head, power ----
+y_n    = zeros(n_days,1);   % normal depth in the canal (m)
+h_loss = zeros(n_days,1);   % total head lost between intake and station (m)
+h_net  = zeros(n_days,1);   % net head at the turbine (m)
+Power  = zeros(n_days,1);   % power (W)
+for i = 1:n_days
+    y_n(i)    = fzero(@(y) Q_of(y) - Q(i), [1e-3, 3*y_d]);
+    h_loss(i) = S*L + (y_d - y_n(i));   % slope drop + shallower water at low flow
+    h_net(i)  = Hg - h_loss(i);
+    Power(i)  = eta * rho * Q(i) * g * h_net(i);
+end
+Power_MW   = Power / 1e6;           % MW
+Energy_MWh = Power_MW * 24;         % MWh generated each day
+
+fprintf('Gross head: %.0f ft (%.1f m)\n', Hg/0.3048, Hg);
+fprintf('Head lost: min %.1f ft, mean %.1f ft, max %.1f ft\n', min(h_loss)/0.3048, mean(h_loss)/0.3048, max(h_loss)/0.3048);
+fprintf('Peak daily power:  %.2f MW\n', max(Power_MW));
+fprintf('Mean daily power:  %.2f MW\n', mean(Power_MW));
+fprintf('Total energy:      %.0f MWh over the year\n', sum(Energy_MWh));
+
+%% Plot: daily power over the year
+figure('Color', 'w');
+plot(t, Power_MW, '-', 'Color', [0.85 0 0], 'LineWidth', 1.5);
+grid on;
+xticks(monthTicks);
+xtickformat('MMM yyyy');
+xtickangle(45);
+xlim([t(1) t(end)]);
+ax = gca;
+ax.YAxis.Exponent = 0;
+xlabel('Time');
+ylabel('Power (MW)');
+title({'Snake River Daily Power Available over a Year', '(Unlined open-channel canal, 169 ft gross head less losses, \eta = 0.87)'});
