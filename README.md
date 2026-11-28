@@ -1,2 +1,8 @@
 # ME-401-MAIN-PROJECT
-This is the repository which contains MATLAB codes for the ME 401 Main Project. 
+
+This repository contains the ME 401 main project deliverables and MATLAB scripts.
+
+## Folders
+
+- `deliverables/` — place the written report and presentation here.
+- `project/matlab_scripts/` — place the project's MATLAB `.m` scripts here.
