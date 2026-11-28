@@ -1,0 +1,108 @@
+%% Solar PV electric power: monthly insolation for Kuna, ID, sized from available land
+% Pseudocode: P = G * A * eta, with A = land area * ground coverage ratio (GCR)
+% Input: KunaSolarIrradiance.csv (average daily solar energy for each month, kWh/m^2/day)
+% Place this script in the same folder as the 'CSV Datasets' folder (or edit the path below).
+clear; clc; close all;
+%% Load data (row 4, columns B:M = Jan ... Dec)
+filename = 'CSV Datasets/KunaSolarIrradiance.csv';
+H_month = readmatrix(filename, 'Range', 'B4:M4');   % kWh/m^2/day (= peak sun hours per day)
+if numel(H_month) ~= 12 || any(isnan(H_month))
+    error('Expected 12 monthly values in B4:M4 of %s.', filename);
+end
+%% Land and coverage (EDIT these)
+land_area_km2 = 50;                % available land [km^2] (given)
+GCR = [0.2 0.4 0.6];               % ground coverage ratio = panel area / land area, cases compared
+nG = numel(GCR);
+base = nG;                         % case used for the monthly energy plot
+%% Inputs
+panel_W    = 400;                  % rated power of one panel [W] at 1000 W/m^2, assumption
+panel_L    = 1.722;                % panel length [m], assumption
+panel_Wd   = 1.134;                % panel width [m], assumption
+A_panel    = panel_L * panel_Wd;   % area of one panel [m^2]
+eta_panel  = panel_W / (1000 * A_panel);   % panel efficiency at standard conditions
+eta_sys    = 0.85;                 % inverter, wiring, soiling, temperature losses, assumption
+eta        = eta_panel * eta_sys;  % overall efficiency
+days_in_month = [31 28 31 30 31 30 31 31 30 31 30 31];
+%% Solar resource: convert kWh/m^2/day to average irradiance [W/m^2]
+% 1 kWh/m^2 per day delivered over 24 h is the same as 1000/24 W/m^2 on average
+G_month = H_month * 1000 / 24;     % W/m^2, 24-hour average for each month
+%% Smooth daily curve for plotting (same method as the geothermal ambient temperature)
+days_mid = [15 46 74 105 135 166 196 227 258 288 319 349];
+day = 1:365;
+G_day = interp1([days_mid-365, days_mid, days_mid+365], ...
+    [G_month, G_month, G_month], day, 'pchip');
+%% Panel area from land area and GCR
+A_land = land_area_km2 * 1e6;      % m^2
+A = GCR * A_land;                  % panel (swept) area for each case [m^2]
+panel_count = A / A_panel;         % number of panels that fit
+%% Power and energy for each case
+P_avg   = zeros(nG, numel(day));   % average electric power on each day [GW]
+P_month = zeros(nG, 12);           % average electric power in each month [GW]
+E_month = zeros(nG, 12);           % energy generated in each month [GWh]
+for k = 1:nG
+    P_avg(k,:)   = G_day   .* A(k) .* eta / 1e9;   % GW
+    P_month(k,:) = G_month .* A(k) .* eta / 1e9;   % GW
+    E_month(k,:) = P_month(k,:) .* 24 .* days_in_month;   % GW * h = GWh
+end
+E_year = sum(E_month, 2);          % GWh/yr for each case
+
+%% Plots
+mstart = [1 32 60 91 121 152 182 213 244 274 305 335];
+mnames = {'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'};
+colors = lines(nG);
+glabels = arrayfun(@(g) sprintf('GCR %.1f (%.0f km^2 panels)', g, g*land_area_km2), GCR, ...
+    'UniformOutput', false);
+
+fs = 10; % Scaled down base font size for cleaner project proportions
+niceCeil = @(x) ceil(x ./ 10.^floor(log10(x)) * 2) / 2 .* 10.^floor(log10(x)); % round up to 1, 1.5, 2, ... x 10^n
+
+figure('Units', 'pixels', 'Position', [100, 50, 900, 680], 'Color', 'w');
+t = tiledlayout(2, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+sgtitle(sprintf('Solar Field Analysis: %d km^2 Total Land Area', land_area_km2), ...
+    'FontSize', fs+2, 'FontWeight', 'bold');
+
+% --- Top tile: average electric power, each GCR (in MW) ---
+ax1 = nexttile;
+hold on;
+for k = 1:nG
+    plot(day, P_avg(k,:) * 1e3, '-', 'Color', colors(k,:), 'LineWidth', 2.2);
+end
+grid on; box on;
+ylabel('Electric Power (MW_e)', 'FontSize', fs);
+title('Average Daily Power Over the Year', 'FontSize', fs+1, 'FontWeight', 'bold');
+legend(glabels, 'Location', 'northeast', 'FontSize', fs-1, 'Box', 'on');
+set(ax1, 'XTick', mstart, 'XTickLabel', mnames, 'XLim', [1 365], 'FontSize', fs, ...
+    'LineWidth', 1, 'GridAlpha', 0.3);
+ylim([0, niceCeil(1.1 * max(P_avg(:)) * 1e3)]);
+ytickformat('%,.0f');
+
+% --- Bottom tile: monthly energy, base GCR (in GWh) ---
+ax2 = nexttile;
+% Plot bars at days_mid with a ~20-day width so the X-axis aligns identically with ax1
+b = bar(days_mid, E_month(base,:), 'BarWidth', 0.65, 'FaceColor', [0.85 0.6 0.1], 'EdgeColor', 'none');
+grid on; box on;
+ylabel('Monthly Energy (GWh)', 'FontSize', fs);
+xlabel('Month', 'FontSize', fs);
+title(sprintf('Monthly Energy Generated — GCR %.1f (Total: %s GWh/yr)', GCR(base), ...
+    num2str(round(E_year(base)), '%,d')), 'FontSize', fs+1, 'FontWeight', 'bold');
+set(ax2, 'XTick', mstart, 'XTickLabel', mnames, 'XLim', [1 365], 'FontSize', fs, ...
+    'LineWidth', 1, 'GridAlpha', 0.3);
+ylim([0, niceCeil(1.15 * max(E_month(base,:)))]);
+ytickformat('%,.0f');
+
+% Value labels centered above each bar using days_mid
+text(days_mid, E_month(base,:), compose('%.0f', E_month(base,:)), ...
+    'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontSize', fs-1.5);
+
+% Lock X-axes together so zooming/panning stays aligned
+linkaxes([ax1, ax2], 'x');
+
+%% Summary
+fprintf('Land: %d km^2. Panel: %.0f W, %.3f m^2, panel efficiency %.3f, overall efficiency %.3f\n', ...
+    land_area_km2, panel_W, A_panel, eta_panel, eta);
+for k = 1:nG
+    fprintf(' GCR %.1f: %.0f km^2 of panels, %.2f million panels, %.2f GW rated, annual energy %.0f GWh/yr\n', ...
+        GCR(k), A(k)/1e6, panel_count(k)/1e6, panel_count(k)*panel_W/1e9, E_year(k));
+end
+fprintf('Average power, GCR %.1f: %.0f to %.0f MW\n', GCR(base), ...
+    1e3*min(P_month(base,:)), 1e3*max(P_month(base,:)));
