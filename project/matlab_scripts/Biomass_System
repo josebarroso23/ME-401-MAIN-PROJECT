@@ -1,0 +1,52 @@
+% Seasonal electrical power from giant miscanthus, 145 sq mi of farmland
+clear; clc; close all;
+
+%% Inputs
+area_sq_mi         = 145;       % farmland area
+acres_per_sq_mi    = 640;
+yield_ton_per_acre = 6;         % tons/acre/yr harvested (US short tons)
+HHV_kJ_per_kg      = 17020;     % kJ/kg
+eta_elec           = 0.30;      % plant electrical efficiency (ASSUMED)
+ton_to_kg          = 907.185;   % kg per US short ton
+
+% Growing season (day of year)
+t_emerge = 105;                 % ~mid-April
+t_senesc = 285;                 % ~mid-October
+
+%% Land area
+acres = area_sq_mi * acres_per_sq_mi;             % 92,800 acres
+
+%% Daily growth profile
+t = 1:365;
+shape = zeros(size(t));
+in_season = t >= t_emerge & t <= t_senesc;
+shape(in_season) = sin(pi*(t(in_season) - t_emerge)/(t_senesc - t_emerge)).^2;
+
+yield_kg    = yield_ton_per_acre * ton_to_kg * acres;     % kg/yr, whole farm
+growth_kg_d = yield_kg * shape / sum(shape);              % kg/day
+
+%% Electrical energy and power
+E_elec_kWh_d = growth_kg_d * HHV_kJ_per_kg / 3600 * eta_elec;   % kWh/day
+P_MW         = E_elec_kWh_d / 24 / 1000;                        % MW (daily average)
+
+E_total_GWh = sum(E_elec_kWh_d) / 1e6;
+P_avg_MW    = sum(E_elec_kWh_d) / 8760 / 1000;
+
+%% Plot
+month_start = [1 32 60 91 121 152 182 213 244 274 305 335];
+month_names = {'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'};
+
+figure('Color','w','Position',[100 100 900 500]);
+plot(t, P_MW, 'LineWidth', 2);
+set(gca, 'XTick', month_start, 'XTickLabel', month_names);
+xlim([1 365]); grid on;
+xlabel('Month');
+ylabel('Electrical power (MW)');
+title(sprintf('Giant Miscanthus: Farm Electrical Output (%d sq mi, %.0f t/acre/yr, \\eta = %.0f%%)', ...
+    area_sq_mi, yield_ton_per_acre, eta_elec*100));
+
+%% Results
+fprintf('Farm area:         %d sq mi = %.0f acres\n', area_sq_mi, acres);
+fprintf('Total energy:      %.1f GWh/yr\n', E_total_GWh);
+fprintf('Peak power:        %.1f MW\n', max(P_MW));
+fprintf('Average power:     %.1f MW\n', P_avg_MW);
