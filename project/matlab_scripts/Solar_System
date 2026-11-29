@@ -13,7 +13,7 @@ end
 land_area_km2 = 75;                % available land [km^2] (given)
 GCR = [0.2 0.4 0.6];               % ground coverage ratio = panel area / land area, cases compared
 nG = numel(GCR);
-base = nG;                         % case used for the monthly energy plot
+base = find(GCR == 0.4, 1);;                         % case used for the monthly energy plot
 %%\ Inputs
 panel_W    = 400;                  % rated power of one panel [W] at 1000 W/m^2, assumption
 panel_L    = 1.722;                % panel length [m], assumption
