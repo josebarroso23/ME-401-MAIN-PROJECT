@@ -1,0 +1,565 @@
+\documentclass[12pt]{article}
+\usepackage[letterpaper, margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{setspace}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\textit{Remodeling the Energy Infrastructure of the Greater Boise Area}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{14.5pt}
+
+\setcounter{tocdepth}{3}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.8em}
+\onehalfspacing
+
+\begin{document}
+
+%-------------------- COVER PAGE --------------------
+\begin{titlepage}
+\centering
+\singlespacing
+\setlength{\parskip}{0pt}
+\vspace*{0.2in}
+
+{\huge\bfseries Remodeling the Energy Infrastructure\\[0.2em]
+of the Greater Boise Area\par}
+
+\vspace{0.25in}
+{\Large Boise, Idaho\par}
+
+\vspace{0.4in}
+{\LARGE\bfseries Technical Report\par}
+\vspace{0.15in}
+{\Large ME 401: Engineering Systems and Applications\par}
+
+\vspace{0.4in}
+{\large\textbf{Submitted by:}\par}
+\vspace{0.1in}
+{\large Miguel De Anda Hernandez \& Jose Barroso\par}
+\vspace{0.05in}
+{\normalsize
+\texttt{migueldeandahern@u.boisestate.edu}\\
+\texttt{josebarroso@u.boisestate.edu}\par}
+
+\vspace{0.4in}
+{\large Boise State University\\
+Department of Mechanical and Biomedical Engineering\par}
+
+\vspace{0.2in}
+{\large November 29, 2026\par}
+
+\vfill
+
+\begin{minipage}{0.88\textwidth}
+\setlength{\parskip}{0pt}
+\noindent\textit{This report presents the remodeling of energy infrastructure in the Greater Boise Area, which encompasses a border around Boise, Parma, Homedale, and Melba, Idaho. The energy resources are centered on renewable energies such as biomass, geothermal, hydroelectric, solar, and wind, dependent on annual weather conditions.}
+\end{minipage}
+
+\vspace*{0.1in}
+\end{titlepage}
+
+%-------------------- TABLE OF CONTENTS --------------------
+%-------------------- TABLE OF CONTENTS --------------------
+{
+\singlespacing
+\setlength{\parskip}{0pt}
+\tableofcontents
+}
+\newpage
+
+%-------------------- EXECUTIVE SUMMARY --------------------
+\section*{EXECUTIVE SUMMARY}
+\addcontentsline{toc}{section}{EXECUTIVE SUMMARY}
+
+This report evaluates the energy production of five renewable sources. Biomass, geothermal, hydroelectric, solar, and wind production facilities are assumed to be placed in ideal locations where weather conditions are optimized. Solar energy was found to generate the most energy (8,743\,GWh/yr), while wind energy generated the least (32\,GWh/yr). The total energy produced by the five sources was calculated to be 10,630\,GWh/yr. This led to the conclusion that the Greater Boise Area is able to be energy independent on a yearly basis for residential demand, but this evaluation does not yet match a demand for daily or hourly energy consumption.
+
+MATLAB models were created to analyze the energy sources individually. Variables such as: land area, mass flow rate, river flow rates, solar irradiance, and wind speed were swept in order to understand how annual weather changes affect the energy production of these systems.
+
+\newpage
+%-------------------- 1. INTRODUCTION --------------------
+\section{INTRODUCTION}
+
+\subsection{Project Context and Motivation}
+
+According to the Idaho PUC 2024 Annual Report, an Idaho residential customer uses an average of 927\,kWh per month. Idaho Power's system peaks in the summer, with a winter peak that is lower but still significant: in 2025 the summer peak was 3{,}644\,MW (July 8) and the winter peak was 2{,}698\,MW (February 13). Over a year, a single household therefore consumes roughly:
+\[
+  927\,\text{kWh/month} \times 12\,\text{months} \approx 11.12\,\text{MWh/yr}.
+\]
+That power comes from several sources. Idaho Power's 2025 energy mix is
+shown in Table~\ref{tab:energy-mix}.
+
+\begin{table}[H]
+  \centering
+  \caption{Idaho Power 2025 energy mix.}
+  \label{tab:energy-mix}
+  \begin{tabular}{lr}
+    \toprule
+    Source & Share (\%) \\
+    \midrule
+    Hydroelectric                      & 36.9 \\
+    Natural gas                        & 22.6 \\
+    Market purchases (imported power)  & 10.8 \\
+    Coal                               & 9.9  \\
+    Solar                              & 9.1  \\
+    Wind                               & 8.8  \\
+    Geothermal/biomass/other           & 1.9  \\
+    \midrule
+    \textbf{Total}                     & \textbf{100.0} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Market purchases account for about 10.8\,\% of Idaho Power's 2025 energy mix, which makes a sizable portion of the local grid dependent on external supply. The purpose of this project is to conduct a feasibility study and to identify the possibility of energy independence using a portion of Idaho's natural resources and geographic features.
+
+The land area selected for this feasibility study is shown in
+Figure~\ref{fig:study-area}:.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{LandArea.png}
+  \caption{Study area for the energy system analysis: the greater Boise region, outlined in red. The area runs from Boise in
+  the east to Parma and Adrian in the west, and south along the Snake
+  River to Melba and Walters Ferry.}
+  \label{fig:study-area}
+\end{figure}
+
+This land area encompasses approximately 1{,}000\,mi$^2$ and stretches
+from Boise to the Idaho--Oregon border. Resources such as geothermal wells, rivers, and land area will be used to determine a possible energy layout that could be implemented to develop energy independence. It has been assumed that 850,000 people live within the enclosed land area meaning, a minimum of 9,452 GWh of energy will need to be produced in a single year to be considered energy independent. 
+
+\subsection{Technical Objectives}
+Below are the technical objectives completed throughout this project to determine energy independency.
+\begin{itemize}
+    \item Analyze five renewable energy sources of biomass, geothermal, hydroelectric, solar, and wind for the Greater Boise Area.
+    \item Select five sweep variables (land area, mass flow rate, river flow rates, solar irradiance, and wind speed) to understand the input/output power of these energy systems.
+    \item Implement a MATLAB computational model using annual weather data for the surrounding Boise areas derived from CSV files and online data sources.
+    \item Generate diagrams that display the monthly energy produced from natural resources. 
+    \item Discuss conclusions and recommendations based on the findings.
+\end{itemize}
+
+%-------------------- 2. METHODOLOGY --------------------
+\section{METHODOLOGY}
+
+\subsection{Computational Architecture}
+
+\textbf{Wind Power} \newline
+The MATLAB model regarding the wind power portion was designed based on the annual weather data collected from online resources. The data collected was used as inputs for the desired sweep variables. The model read data from a CSV file located in the same directory as the .m file in order for successful access to all information necessary in order to run the codes. The system iterates through each data value and produces monthly energy outputs for each system. Then, the model generates graphs displaying the results, and includes a summary of the energy production below the graphs for the user to easily read the information.
+
+\textbf{Solar Power} \newline
+The MATLAB model regarding the solar power portion was designed based on the average monthly solar irradiance data for Kuna, Idaho, collected from online resources. The data was used as input for the desired sweep variable, the ground coverage ratio (GCR), which is the fraction of the 75 km² of available land covered by solar panels. The model then takes the solar irradiance data and averages the irradiance, using a smooth interpolated curve to estimate daily values over the year. It then calculates electric power as the product of irradiance, panel area, and overall system efficiency. The model then generated graphs displaying the average daily power over the year for each case and the monthly energy generated for the largest case. A summary of panel count, rated capacity, and annual energy is printed below the graphs for the user to read.
+
+\textbf{Hydroelectric Power} \newline
+The MATLAB model was designed based on daily river flow data collected from online resources for two sites, the Boise River and the Snake River. The flow rates were used as inputs for the hydropower calculations. The model takes the flow rate and an input length. The length determined was found by taking a chosen elevation point as a datum and measuring the total length from the selected datum and the hydroelectric station within the land mass area. The length is used to determine how much head loss occurs before the power is converted. The model generated graphs of daily flow and daily available power over the year for each river, and a summary of gross head, head lost, peak and mean power, and total annual energy is printed below the graphs for the user to read easily. 
+
+\textbf{Geothermal Power} \newline
+The MATLAB model was designed based on a geothermal well field producing 160 °F water, with the annual ambient temperature for Boise collected from online resources. The monthly mean temperatures were used as input for the cooling-side conditions and were entered directly in the script. The model interpolated the monthly values into a smooth daily curve and set the re-injection temperature at the ambient temperature plus a 50 °F approach. The well field consists of three well groups (five wells at 800 GPM, five at 700 GPM, and two at 900 GPM), which together flow 9,300 GPM. For each group and each day of the year, the model calculated the heat extracted from the water, and the gross electric power from an organic Rankine cycle (ORC) plant. The ORC efficiency was a 45\% second-law efficiency multiplied by the Carnot efficiency, which varies with ambient temperature. The model then subtracted pumping power for the production and injection wells and a 10\% allowance for plant parasitic loads to find the net power. The model generated graphs of gross and net power for a single well of each flow rate and for the combined field over the year.
+
+\textbf{Biomass Power} \newline
+The MATLAB model was designed based on the farmland area, crop yield, and fuel energy content of giant miscanthus, collected from online resources. These values were used as inputs for the calculations and were entered directly in the script. The model converted the 145 square miles of farmland to 92,800 acres and multiplied by an assumed yield of 6 short tons per acre per year to find the annual mass of biomass harvested. The model distributed this mass over the year using a sine-squared growth profile, with growth starting in mid-April and ending in mid-October.  The daily biomass was converted to energy using a higher heating value of 17,020 kJ/kg and an assumed plant electrical efficiency of 30\%, which gave daily electrical energy and average power. The model then generated a graph of the farm's electrical power over the year, and a summary of farm area, total annual energy, peak power, and average power is printed below the graph for the user to read easily. 
+
+\subsection{Model Assumptions and Limitations}
+Throughout this analysis, several assumptions were made to simplify the MATLAB simulation:
+\begin{itemize}
+    \item \textbf{Constant efficiencies.} Equipment efficiencies (solar panel and system losses, hydroelectric turbine-generator, geothermal pumps and parasitic loads, and biomass plant) are fixed values taken from online sources or assumed. They do not vary with load, equipment age, or operating conditions. The only exception is the geothermal organic Rankine cycle, whose Carnot term varies with ambient temperature.
+
+    \item \textbf{No hydroelectric seepage or evaporation.} The only water loss modeled in the hydroelectric system is head loss in the canal. No flow is lost to seepage, evaporation, or leakage, even though the canals are modeled as unlined.
+
+    \item \textbf{Constant flow through each system.} In the hydroelectric system, the measured daily flow is assumed to be identical at the canal intake and at the turbine. In the geothermal system, each well's flow rate is held constant all year, and all produced water is reinjected. Well output does not decline over time.
+
+    \item \textbf{Residential demand only.} This feasibility study considers only residential energy consumption. Commercial, industrial, and irrigation demand is not included, so the results represent a lower bound on total regional demand.
+
+    \item \textbf{Annual energy balance only.} This feasibility study compares total annual energy production with total annual energy demand. Hourly, daily, and seasonal variations in supply and demand, including peak summer and winter loads, are not modeled. Energy storage, its round-trip losses, and any additional capacity needed to meet peak demand are outside the scope of this analysis and would be required in a full system design.
+\end{itemize}
+
+\subsection{Analysis Framework}
+To evaluate whether the Greater Boise Area can achieve residential energy independence against a baseline demand of 9,452 GWh/yr, each renewable resource is modeled using physical energy-conversion relations and parameter sweeps over resource and design inputs. Total annual energy across all five systems is evaluated as:
+\begin{equation}
+\label{Total}
+    E_{\text{total}} = E_{\text{wind}} + E_{\text{solar}} + E_{\text{hydro}} + E_{\text{geo}} + E_{\text{bio}}
+\end{equation}
+
+\textbf{Wind Power} \newline
+Wind power modeling evaluates available wind energy from wind conditions, turbine design, number of turbines, land area, and power coefficient across wind speed sweeps. Instantaneous wind power is modeled as:
+\begin{equation}
+    P_{\text{wind}} = \frac{1}{2}\rho A v^3 C_p
+\end{equation}
+where $\rho$ is air density, $A$ is rotor swept area, $v$ is wind speed, and $C_p$ is the power coefficient. Summing power over time yields monthly generation and total annual wind energy.
+
+\textbf{Solar Power} \newline
+Solar power modeling evaluates solar energy across seasons and solar conditions based on panel selection, efficiency, and active collector area. Power output is modeled as:
+\begin{equation}
+    P_{\text{solar}} = G A_{\text{cs}} \eta
+\end{equation}
+where $G$ is solar irradiance, $A_{\text{cs}}$ is the collector/panel area (governed by land allocation and ground coverage ratio), and $\eta$ is overall system efficiency. Sweeping the land coverage area quantifies how land coverage ratio scales solar power and annual energy output.
+
+\textbf{Hydroelectric Power} \newline
+Hydroelectric modeling for the Boise River, Snake River, and Lake Lowell evaluates water availability, hydro conditions, and hydro design using the mechanical energy balance between upstream/intake and downstream/turbine states:
+\begin{equation}
+    P_{\text{hydro}} = \frac{p_{\text{out}}}{\rho} + \frac{V_{\text{out}}^2}{2} + g z_{\text{out}} = \frac{p_{\text{in}}}{\rho} + \frac{V_{\text{in}}^2}{2} + g z_{\text{in}} + w_{\text{shaft}} - \text{loss}
+\end{equation}
+where $p$ is pressure, $\rho$ is water density, $V$ is flow velocity, $g$ is gravitational acceleration, $z$ is elevation, $w_{\text{shaft}}$ is the specific shaft work/power term, and $\text{loss}$ represents head/mechanical losses. From the resulting available shaft/turbine power and flow data, daily, monthly, and annual hydroelectric energy are determined.
+
+\textbf{Geothermal Power} \newline
+Geothermal modeling evaluates hot water availability, underground temperatures, and geothermal conditions across the well field. Thermal power extracted from the produced brine is modeled as:
+\begin{equation}
+    P_{\text{geo}} = \dot{m} c_p \left(T_{\text{prod}} - T_{\text{reinj}}\right)
+\end{equation}
+where $\dot{m}$ is mass flow rate, $c_p$ is specific heat, $T_{\text{prod}}$ is production temperature, and $T_{\text{reinj}}$ is reinjection temperature. In the model, this thermal input is paired with cycle efficiency, and pumping power to determine annual geothermal energy.
+
+\textbf{Biomass Power} \newline
+Biomass modeling evaluates available arable land, seasonal crop growth, fuel energy density, and plant conversion efficiency. Total annual harvested biomass mass is calculated from farmland area and crop yield:
+\begin{equation}
+    m_{\text{biomass}} = A_{\text{land}} Y_{\text{yield}}
+\end{equation}
+Using the fuel's higher heating value $\text{HHV}$ and electrical conversion efficiency $\eta_{\text{elec}}$, electrical power output is evaluated from:
+\begin{equation}
+    P_{\text{bio}} = \dot{m}_{\text{biomass}}\,\text{HHV}\,\eta_{\text{elec}}
+\end{equation}
+Sweeping arable land area quantifies how feedstock availability scales biomass power and annual energy production.
+
+\subsection{Optimization Approach}
+
+Both the hydroelectric and geothermal systems have a limited power production based on the availability of flow from their rivers or geothermal wells. Therefore, these two systems were not optimized for further energy production, rather a realistic standard was established based off the principles explained above.
+
+Additionally, due to the limited amount wind the valley experiences and lack of power produced from the wind power system, further development of these systems based on the data determined in this project may not be an efficient decision. 
+
+Further optimization would require a cost, land, and longevity approach analyzing a thorough comparison of solar and biomass power production. Analyzing a comparison between these two systems would be a tremendous undertaking. Biomass power allows for the consumers to store the fuel and provide on demand power while a solar power system relies on sunlight to be effective. Additionally, biomass power often requires more land to produce a similar amount of power than that the solar power system. There are a multitude of variables required to sweep against to truly optimize the given land area location.
+
+Although all options cannot be fully examined, the MATLAB program allows for the creation of a system "calculator" dependent on the area of land attributed to each system. This allows for a few key engineering advantages:
+\begin{itemize}
+    \item \textbf{Fast scenario comparison.} Changing the land assigned to a
+    system (for example, the solar ground coverage ratio or the biomass
+    acreage) immediately updates its annual energy, so many land-use
+    combinations can be compared without redoing the calculations.
+    \item \textbf{Transparent, adjustable assumptions.} Efficiencies, yields,
+    and equipment specifications are defined as inputs at the top of each
+    model, so they can be updated as better data becomes available.
+    \item \textbf{Seasonal behavior of each source.} Each model produces
+    daily or monthly output, showing when each source produces the most
+    energy and how the sources might complement each other over the year.
+\end{itemize}
+
+%-------------------- 3. RESULTS AND DISCUSSION --------------------
+\section{RESULTS AND DISCUSSION}
+
+\subsection{Optimization Parameters}
+% Preamble packages needed: booktabs, float, amsmath
+
+The objective of the optimization is to maximize the total annual energy
+produced within the definition of Equation 1, so that it meets the estimated annual residential demand of approximately
+9,452\,GWh/yr, subject to the land available and the resource limits of each
+system.
+Table~\ref{tab:opt-params} lists the primary variable and the fixed
+parameters for each system. The solar and wind models sweep their variables
+directly: the solar ground coverage ratio (GCR) and the wind speed. The
+hydroelectric, geothermal, and biomass models are driven by data or design
+inputs (river flow, well flow rates and counts, and farmland area) that can
+be varied in the same way.
+
+\begin{table}[H]
+  \centering
+  \caption{Optimization parameters for each power system.}
+  \label{tab:opt-params}
+  \begin{tabular}{p{2.3cm}p{4.2cm}p{6.5cm}}
+    \toprule
+    System & Primary variable & Fixed parameters \\
+    \midrule
+    Solar &
+      Ground coverage ratio (GCR): 0.2, 0.4, 0.6 of 75\,km$^2$ &
+      400\,W panels, 20.5\% panel efficiency, 85\% system efficiency,
+      monthly irradiance for Kuna, ID \\
+    Wind &
+      Wind speed: swept 0--6\,m/s, and Boise 2026 monthly averages &
+      50 turbines; 120\,m rotor diameter; $C_p = 0.40$; air density
+      1.1\,kg/m$^3$; no wake losses; no wind-shear correction \\
+    Hydroelectric &
+      Daily river flow (Boise and Snake Rivers) &
+      Gross head 440\,ft (Boise) and 169\,ft (Snake); canal length
+      85{,}149\,ft and 397{,}223\,ft; Manning's $n = 0.035$; 2:1 side
+      slopes; 1\,m/s design velocity; 90\% turbine-generator efficiency \\
+    Geothermal &
+      Well flow rates (800, 700, 900\,gpm) and well counts (5, 5, 2) &
+      160\,$^\circ$F production temperature; 50\,$^\circ$F reinjection
+      approach; 45\% second-law efficiency; 10\% parasitic load; 65\% pump
+      and 90\% motor efficiency \\
+    Biomass &
+      Farmland area \newline (145 mi$^2$) &
+      6 short tons/acre/yr yield; 17{,}020\,kJ/kg heating value; 30\% plant
+      efficiency; growing season mid-April to mid-October \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The optimization constraints are as follows:
+\begin{itemize}
+  \item \textbf{Land:} the land assigned to solar, wind, and biomass cannot
+  exceed the study area,
+  $A_{\text{solar}} + A_{\text{wind}} + A_{\text{bio}} \le A_{\text{available}}$.
+  \item \textbf{Resource limits:} hydroelectric, geothermal, and wind output is
+  limited by river flow, number of wells, and wind speed, so these systems were not
+  optimized further.
+  \item \textbf{Annual balance:} supply and demand are compared on an annual
+  basis only, and storage is not modeled.
+\end{itemize}
+
+\subsection{Energy System Results}
+
+\textbf{Wind Power} \newline
+    First, the power that can be produced was swept with respect to wind speed; starting at 0 m/s to 6 m/s. From there the monthly average was plotted along the curve of Figure~\ref{fig:WindCurve},
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{WindPowerCurve.png}
+  \caption{Power produced with respect to wind speed, with the 2026 Boise monthly averages identified along the curve.}
+  \label{fig:WindCurve}
+\end{figure}
+
+    these points determined the average wind power generated for that month. The points were then graphed onto Figure~\ref{fig:WindPower}, identifying the annual power that can be produced based on the wind data collected from the Boise area in 2026. 
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{WindPowerTotal.png}
+  \caption{Average wind power generated monthly for one year.}
+  \label{fig:WindPower}
+\end{figure}
+
+    The total power produced in a single year is the area beneath the red line shown in Figure`\ref{fig:WindPower}, and was determined to be 32.1 GWh, therefore:
+    
+ \begin{equation}
+  E_{\text{wind}} = 32.1\,\text{GWh/yr}
+\end{equation}
+
+\textbf{Solar Power} \newline
+First, Figure~\ref{fig:GCR} was established to determine the power produced with three different ground cover ratios. Seventy-five square kilometers were allocated for the solar power system, however it was assumed that only 40\% of that land was actually producing power. The power produced every month was then determined using the average monthly solar irradiance data as shown on the lower graph in Figure~\ref{fig:GCR}:
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{GCR.png}
+  \caption{The graph shown above identifies the average daily power produced with a given ground cover ratio (GCR).}
+  \label{fig:GCR}
+\end{figure}
+
+The total power produced in a single year is the sum of all months shown in Figure~\ref{fig:SolarPower}, 
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{SolarPowerTotal.png}
+  \caption{A graph showing the total energy produced in a given month with a 75 square kilometer area allocated for solar panels. Only 40\% of the area is actually producing power. }
+  \label{fig:SolarPower}
+\end{figure}
+
+and was determined to be 8,743 GWh, therefore:
+    
+ \begin{equation}
+  E_{\text{solar}} = 8,743\,\text{GWh/yr}
+\end{equation}
+
+\textbf{Hydroelectric Power} \newline
+
+\underline{Boise River} \newline
+First, the flow rate of the Boise River was identified and plotted in Figure~\ref{fig:BoiseRiver}, 
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{BoiseRiver.png}
+  \caption{Daily flow rate of the Boise River over the course of a year.}
+  \label{fig:BoiseRiver}
+\end{figure}
+
+then, the power was calculated accounting for the loss of head traveling down the 85,149ft canal. The total annual output is identified as the area underneath the curve of Figure~\ref{fig:BoiseRiverPower}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{BoiseRiverPower.png}
+  \caption{Daily power produced of the Boise River over the course of a year. Power is directly dependent on the flow rate.}
+  \label{fig:BoiseRiverPower}
+\end{figure}
+
+The total annual energy produced is identified to be 178.93 GWh, therefore:
+
+\begin{equation}
+  E_{\text{Boise River}} = 178.93\,\text{GWh/yr}
+\end{equation}
+
+\underline{Snake River} \newline
+A similar process was done regarding the Snake River; the flow rate of the Snake River was identified and plotted in Figure~\ref{fig:SnakeRiver}, 
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{SnakeRiver.png}
+  \caption{Daily flow rate of the Snake River over the course of a year.}
+  \label{fig:SnakeRiver}
+\end{figure}
+
+then the power was calculated, accounting for the loss of head traveling down the 397,223 ft canal. The total annual output is identified as the area underneath the curve of Figure~\ref{fig:SnakeRiverPower}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{SnakeRiverPower.png}
+  \caption{Daily power produced of the Snake River over the course of a year. Power is directly dependent on the flow rate.}
+  \label{fig:SnakeRiverPower}
+\end{figure}
+
+The total annual energy produced is identified to be 902.32 GWh, therefore:
+
+\begin{equation}
+  E_{\text{Snake River}} = 902.32\,\text{GWh/yr}
+\end{equation}
+
+\underline{Total Power} \newline
+The total energy produced for the hydroelectric section of this analysis would be expressed as:
+
+\begin{equation}
+  E_{\text{Hydro}} = E_{\text{Boise River}} + E_{\text{Snake River}} = 1,081.25\,\text{GWh/year}
+\end{equation}
+
+\textbf{Geothermal Power} \newline
+First, hot water well flow rate was determined to be 700, 800, and 900 gallons per minute. The number of wells were added to be 12 total wells with majority placed around eastern Boise. The amount of geothermal energy produced is centered on the temperature gradient between the production and reinjection temperatures. This is why more energy is produced during colder months as can be seen by the graphs below. It becomes more difficult for power plants to cool the working fluid which is why less power is generated during the hotter months.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{GeothermalCurve.png}
+  \caption{Power produced by 12 hot water wells placed in the Greater Boise Area.}
+  \label{fig:GeothermalCurve}
+\end{figure}
+
+The gross energy produced is identified to be 57.4 GWh/year, therefore:
+\begin{equation}
+  E_{\text{geo}} = 57.4\,\text{GWh/yr}
+\end{equation}
+
+\textbf{Biomass Power} \newline
+First, the power that can be produced was swept with respect to arable land; 145 square miles in one year. The crop is assumed to yield 6 tons per acre per year, with an assumed constant higher-heating value (thermal energy released when a fuel completely burns) of 17,020 kJ/kg found through online resources. Monthly production of biomass power was analyzed and summed to generate 716.4 GWh/yr. This appears to be valid because the harvest season is during late July and early August. The graph below displays maximum energy output during those months. 
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{BiomassPowerCurve.png}
+  \caption{Power produced by 145 square miles of harvested Giant Miscanthus.}
+  \label{fig:BiomassCurve}
+\end{figure}
+
+Maximum energy production was calculated to be:
+\begin{equation}
+  E_{\text{bio}} = 716.4\,\text{GWh/yr}
+\end{equation}
+
+\textbf{Total System Power Production} \newline
+As explained in Equation 1, the total energy produced annually can be identified as 10,630.15 GWh,
+
+\begin{equation}
+  E_{\text{Total}} = 10,630.15\,\text{GWh/yr}
+\end{equation}
+
+which is over the required power production to meet the identified power needs.
+
+\subsection{Regional Context and Grid Integration}
+
+The Greater Boise Area was selected within the boundaries of Boise, Parma, Homedale, and Melba, Idaho because of its various terrain and weather throughout the year. The area has continued to grow and develop which leads to the question of, "Can the Greater Boise Area be energy independent?" Idaho has a lot of land that hasn't been developed yet, and renewable energy would be ideal to generate power for the ever-growing valley. 
+
+%-------------------- 4. CONCLUSIONS AND RECOMMENDATIONS --------------------
+\section{CONCLUSIONS AND RECOMMENDATIONS}
+
+\subsection{Key Findings}
+
+The five renewable systems modeled for the Greater Boise Area produce a combined 
+10,630 GWh/yr, which is about 112\% of the 9,452 GWh/yr needed to supply demand for about 850,000 people. The surplus amounts to 1,178 GWh/yr. Table~\ref{tab:summary}
+summarizes the contribution of each source.
+
+\begin{table}[h]
+\centering
+\caption{Annual energy production by source and share of the total.}
+\label{tab:summary}
+\begin{tabular}{lrr}
+\hline
+\textbf{Source} & \textbf{Energy (GWh/yr)} & \textbf{Share (\%)} \\
+\hline
+Solar (GCR 0.4, 75~km$^2$ allocated) & 8{,}743 & 82.2 \\
+Hydroelectric (Boise + Snake Rivers) & 1{,}081 & 10.2 \\
+Biomass (145~mi$^2$ giant miscanthus) & 716 & 6.7 \\
+Geothermal (12 wells) & 57 & 0.5 \\
+Wind (50 turbines) & 32 & 0.3 \\
+\hline
+\textbf{Total} & \textbf{10{,}630} & \textbf{100.0} \\
+\hline
+\end{tabular}
+\end{table}
+
+The main findings are:
+\begin{itemize}
+    \item \textbf{Solar dominates.} Solar alone supplies about 82\% of the total and is the only source capable of covering the annual demand on its own.
+    \item \textbf{Hydroelectric and biomass follow.} Together they add about 1,800 GWh/yr and the resources used are limited by river flow, or farmland rather than by design choice like the many options of solar panels. 
+    \item \textbf{Geothermal and wind are minor contributors.} Geothermal is limited to 12 wells and wind is limited by the low average wind speeds in the valley, so neither energy source plays a significant role. 
+    \item \textbf{Each source has a different seasonal profile.} Solar and biomass peak in the summer, hydroelectric peaks during the spring snow melt runoff, and geothermal is highest in winter time when colder ambient temperatures improve the process efficiency.  
+\end{itemize}
+
+The Greater Boise Area can be considered energy independent on a yearly basis for residential demand, but this evaluation does not yet match a demand for daily or hourly energy consumption. 
+
+\subsection{Engineering Recommendations and Trade-offs}
+
+Based on the results, a combination of energy production built around solar, with hydroelectric, biomass, geothermal, and wind providing additional support, would be ideal. The primary recommendation would be to develop a system that optimizes the systems fixed within the given land area; hydroelectric and geothermal. These systems can only produce as much power as allowed by the flow rate provided in their given location. With these systems optimized, development within the solar and biomass can occur with respect to the power required. However, the tradeoff with respect to developing these systems is the cost in developing and the land required to house these systems. 
+
+A further recommendation would be in developing a robust energy storage system. These systems are not designed to meet current power demands, rather a passive collection of renewable energy. This is why an energy system that stores surplus power should be developed. The storage of biomass fuel can be used to supplement the demand, only to be burned when power needs are surpassing the passive production. The energy needs are met with the production from solar and hydroelectric, therefore the fuel from biomass production can be stored as an on demand supply of energy. 
+
+\subsection{Future Work}
+
+Future work regarding this project would require a lot of different aspects to truly optimize the best system. These enhancements would look into other key ideas that need to be examined before a proper engineering decision is made. 
+\begin{itemize}
+    \item \textbf{Cost Analysis} A large portion of what decides whether an energy system is worth implementing involves integrating a cost analysis for economic feasibility. In this initial study, only the energy potential was modeled, considering the geographical characteristic of the land area. However, the next step would be to optimize the system in regards to the cost and land effectiveness. The system can be developed and rely purely on solar power, however the land and cost required associated with that decision may prove to be a poor decision. This is why further analysis is required to optimize the implantation of this system. 
+    \item \textbf{Peak Energy Utilization} One large issue that was not addressed throughout this initial analysis was the idea of peak utilization. A large scale annual energy requirement was met, however the ability to produce enough energy required to supply consumers under heavy load was not addressed. Further work would require a deeper understanding how the system will respond to consumers drawing large power needs in hot summer days or cold winter nights.
+    \item \textbf{Total Power Utilization} Although the system serves the largest group of energy consumers, the average Idahoan resident, it does not account for the fewer but often larger consumers in the commercial and industrial sector. Future work should incorporate these consumers to better understand the needs of the community as a whole. Additionally, a well-developed payment plan would be needed to ensure that the cost of all infrastructure development is accounted for and distributed fairly in proportion to each consumer's power requirements. A cost structure that places the burden of financing commercial and industrial development on the average Idahoan resident would be unjustifiable. Further analysis, both economic and logistical, is needed to determine how commercial and industrial consumers can be integrated into the energy system.
+\end{itemize}
+
+
+%-------------------- 5. AI-ASSISTED ENGINEERING: PROCESS AND REFLECTION --------------------
+
+\section{AI-ASSISTED ENGINEERING: PROCESS AND REFLECTION}
+
+\subsection{Computational Development Strategy}
+
+AI was integrated into the creation of the MATLAB models and used to assess accuracy of them. First, pseudo code was hand-written in order to ensure there was a clear process and that the Claude (Anthropic) LLM was utilized as an educational tool. Background information, key words, constants, and sweep variables were provided to the LLM in order to create the MATLAB models based on power equations used to calculate energy.
+
+Validation of these models were tested by hand calculations to ensure the data was accurate and similar to online sources.  
+
+\subsection{Lessons Learned in AI-Augmented Engineering}
+LLMs are powerful tools that help make work easier. Throughout this project, Claude aided in creation of MATLAB models and reading through thousands of lines of CSV data files. There were iterations of code generated because of continuous learning of situations and understanding how to develop prompts to provide the LLM. This allowed the user to carefully select key words and narrow down the search for information.
+
+The LLM was never asked to take full control of the project and do whatever it wanted. As previously discussed, the users would provide equations, constants, and other known information to tailor the situation to best fit. The users also informed the LLM to consistently verify numerical data, calculations, and to ask questions if clarification was needed to fully understand what the user desired it to accomplish. 
+
+\section{GitHub Repository}
+
+\url{https://github.com/josebarroso23/ME-401-MAIN-PROJECT.git}
+
+
+%-------------------- REFERENCES --------------------
+\newpage
+\addcontentsline{toc}{section}{REFERENCES}
+\begin{thebibliography}{5}
+
+\bibitem{puc2024}
+Idaho Public Utilities Commission, ``Annual report 2024, Section II: Electric,'' Boise, ID, USA, Dec. 2024. Accessed: Nov. 28, 2026. [Online]. Available: \url{https://puc.idaho.gov/Fileroom/PublicFiles/annualreports/ar2024/Section%20II%20Electric.pdf}
+
+\bibitem{idahopower}
+Idaho Power, ``How we compare nationally,'' Idaho Power. Accessed: Nov. 28, 2026. [Online]. Available: \url{https://idahopower.com/about-us/energy/energy-sources/how-we-compare-nationally}
+
+\bibitem{day2025}
+D. Day, ``New data shows how quickly Ada \& Canyon have nearly doubled population,'' BoiseDev, Apr. 24, 2025. Accessed: Nov. 28, 2026. [Online]. Available: \url{https://boisedev.com/news/2025/04/24/ada-canyon-population-2025/}
+
+\bibitem{kunaweather}
+``Average weather in Kuna, Idaho, United States -- year round,'' My Perfect Weather. Accessed: Nov. 28, 2026. [Online]. Available: \url{https://myperfectweather.com/api/cityinfo/16001Kun/degF/Average-Weather-in-Kuna-Idaho-United-States-Year-Round}
+
+\bibitem{dei2025}
+T. Dei, J. A. Yusufu, and M. K. Kendom, ``Evaluation of giant miscanthus-based biomass briquettes as a sustainable energy source,'' \textit{J. Ilm. Rekayasa Pertan. Biosist.}, vol. 13, no. 1, pp. 37--54, Mar. 2025, doi: 10.29303/jrpb.v13i1.1159.
+
+\end{thebibliography}
+
+
+\end{document}
