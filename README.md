@@ -4,5 +4,5 @@ This repository contains the ME 401 main project deliverables and MATLAB scripts
 
 ## Folders
 
-- `deliverables/` — place the written report and presentation here.
+- `deliverables/` — place the written report.
 - `project/matlab_scripts/` — place the project's MATLAB `.m` scripts here.
